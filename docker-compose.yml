@@ -1,0 +1,90 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  producer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP_NAME: producer
+    ports:
+      - '3000:3000'
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      PRODUCER_HTTP_PORT: ${PRODUCER_HTTP_PORT}
+      PUBLISH_MAX_RETRIES: ${PUBLISH_MAX_RETRIES}
+      PUBLISH_RETRY_BASE_DELAY_MS: ${PUBLISH_RETRY_BASE_DELAY_MS}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  consumer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP_NAME: consumer
+    ports:
+      - '3001:3001'
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      CONSUMER_HTTP_PORT: ${CONSUMER_HTTP_PORT}
+      NOTIFY_PUBLISH_MAX_RETRIES: ${NOTIFY_PUBLISH_MAX_RETRIES}
+      NOTIFY_PUBLISH_RETRY_BASE_DELAY_MS: ${NOTIFY_PUBLISH_RETRY_BASE_DELAY_MS}
+      CONSUMER_EVENT_MAX_RETRIES: ${CONSUMER_EVENT_MAX_RETRIES}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  telegram:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP_NAME: telegram
+    ports:
+      - '3002:3002'
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+      TELEGRAM_HTTP_PORT: ${TELEGRAM_HTTP_PORT}
+      TELEGRAM_CONSUMER_MAX_RETRIES: ${TELEGRAM_CONSUMER_MAX_RETRIES}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

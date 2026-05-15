@@ -1,0 +1,20 @@
+{
+  "name": "nest-rmq-telegram-ms",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "clean": "rm -rf packages/*/dist apps/*/dist && find packages apps -name '*.tsbuildinfo' -delete 2>/dev/null || true",
+    "build": "npm run build -w @app/shared-contracts && npm run build -w @app/shared-rabbitmq && npm run build -w producer-service && npm run build -w consumer-service && npm run build -w telegram-service",
+    "start:producer": "npm run start:dev -w producer-service",
+    "start:consumer": "npm run start:dev -w consumer-service",
+    "start:telegram": "npm run start:dev -w telegram-service",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w producer-service"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
